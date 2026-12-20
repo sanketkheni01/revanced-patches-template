@@ -1,9 +1,13 @@
 package app.revanced.patches.muse.glasses
 
 import app.revanced.patcher.extensions.InstructionExtensions.replaceInstructions
+import app.revanced.patcher.extensions.InstructionExtensions.removeInstructions
+import app.revanced.patcher.extensions.InstructionExtensions.addInstructions
 import app.revanced.patcher.patch.PatchException
 import app.revanced.patcher.patch.bytecodePatch
 import com.android.tools.smali.dexlib2.AccessFlags
+import com.android.tools.smali.dexlib2.iface.ClassDef
+import com.android.tools.smali.dexlib2.iface.Field
 
 private const val CONTROLLER =
     "Lcom/facebook/aura/partners/wearables/glassesconnect/GlassesCommsFeatureController;"
@@ -29,8 +33,8 @@ val forceGlassesAssistantPatch = bytecodePatch(
     compatibleWith("com.facebook.aura")
 
     execute {
-        val enumClass = context.classes.firstOrNull { classDef ->
-            classDef.superclass == "Ljava/lang/Enum;" && classDef.fields.any { field ->
+        val enumClass = classes.firstOrNull { classDef: ClassDef ->
+            classDef.superclass == "Ljava/lang/Enum;" && classDef.fields.any { field: Field ->
                 field.name == "NOT_SET_UP" && AccessFlags.STATIC.isSet(field.accessFlags)
             }
         } ?: throw PatchException("Could not find the glasses feature state enum")
@@ -39,7 +43,7 @@ val forceGlassesAssistantPatch = bytecodePatch(
             it.name == "NOT_SET_UP" && AccessFlags.STATIC.isSet(it.accessFlags)
         }
 
-        val controller = context.classBy { it.type == CONTROLLER }
+        val controller = classBy { it.type == CONTROLLER }
             ?: throw PatchException("Could not find GlassesCommsFeatureController")
 
         val method = controller.mutableClass.methods.firstOrNull { candidate ->
@@ -47,9 +51,10 @@ val forceGlassesAssistantPatch = bytecodePatch(
                 candidate.parameterTypes.map { it.toString() } == listOf("LX/2Sm;")
         } ?: throw PatchException("Could not find the glasses state method")
 
-        method.replaceInstructions(
+        val instructionCount = method.implementation!!.instructions.size
+        method.removeInstructions(0, instructionCount)
+        method.addInstructions(
             0,
-            method.implementation!!.instructions.size,
             """
                 sget-object v0, ${enumClass.type}->NOT_SET_UP:${constantField.type}
                 return-object v0

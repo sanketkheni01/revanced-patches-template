@@ -1,8 +1,11 @@
 package app.revanced.patches.muse.region
 
-import app.revanced.patcher.extensions.InstructionExtensions.replaceInstructions
+import app.revanced.patcher.extensions.InstructionExtensions.removeInstructions
+import app.revanced.patcher.extensions.InstructionExtensions.addInstructions
 import app.revanced.patcher.patch.PatchException
 import app.revanced.patcher.patch.bytecodePatch
+import com.android.tools.smali.dexlib2.iface.ClassDef
+import com.android.tools.smali.dexlib2.iface.Method
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 
 /**
@@ -24,8 +27,8 @@ val forceUsCountryPatch = bytecodePatch(
     compatibleWith("com.facebook.aura")
 
     execute {
-        val target = context.classes.firstNotNullOfOrNull { classDef ->
-            classDef.methods.firstOrNull { method ->
+        val target: Pair<ClassDef, Method> = classes.firstNotNullOfOrNull { classDef: ClassDef ->
+            classDef.methods.firstOrNull { method: Method ->
                 method.returnType == "Ljava/lang/String;" &&
                     method.parameterTypes.map { it.toString() } == listOf("Landroid/content/Context;") &&
                     method.implementation?.instructions?.any { instruction ->
@@ -34,16 +37,18 @@ val forceUsCountryPatch = bytecodePatch(
                             ?.toString()
                             ?.contains("getSimCountryIso") == true
                     } == true
-            }?.let { classDef to it }
+            }?.let { method: Method -> Pair(classDef, method) }
         } ?: throw PatchException("Could not find the country resolver")
 
-        val (classDef, originalMethod) = target
-        val method = context.classBy { it.type == classDef.type }!!.mutableClass.methods
+        val classDef = target.first
+        val originalMethod = target.second
+        val method = classBy { it.type == classDef.type }!!.mutableClass.methods
             .first { it.name == originalMethod.name && it.parameterTypes == originalMethod.parameterTypes }
 
-        method.replaceInstructions(
+        val instructionCount = method.implementation!!.instructions.size
+        method.removeInstructions(0, instructionCount)
+        method.addInstructions(
             0,
-            method.implementation!!.instructions.size,
             """
                 const-string v0, "us"
                 return-object v0
