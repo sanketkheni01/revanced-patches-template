@@ -1,6 +1,7 @@
 public final class app/revanced/patches/muse/glasses/ForceGlassesAssistantPatchKt {
 	public static final fun getForceGlassesAssistantPatch ()Lapp/revanced/patcher/patch/BytecodePatch;
 }
-public final class app/revanced/patches/muse/region/ForceUsCountryPatchKt {
+ final class app/revanced/patches/muse/region/ForceUsCountryPatchKt {
 	public static final fun getForceUsCountryPatch ()Lapp/revanced/patcher/patch/BytecodePatch;
 }
+
